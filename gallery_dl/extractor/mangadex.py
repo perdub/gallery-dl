@@ -71,7 +71,11 @@ class MangadexExtractor(Extractor):
             "chapter_id": chapter["id"],
             "date"    : self.parse_datetime_iso(cattributes["publishAt"]),
             "group"   : [group["attributes"]["name"]
-                         for group in relationships["scanlation_group"]],
+                         for group in relationships["scanlation_group"]
+                         if group and "attributes" in group],
+            "user"    : [user["attributes"]["username"]
+                         for user in relationships["user"]
+                         if user and "attributes" in user],
             "lang"    : lang,
             "count"   : cattributes["pages"],
             "_external_url": cattributes.get("externalUrl"),
@@ -298,7 +302,7 @@ class MangadexAPI():
         return self._call("/author/" + uuid, params)["data"]
 
     def chapter(self, uuid):
-        params = {"includes[]": ("scanlation_group",)}
+        params = {"includes[]": ("scanlation_group", "user")}
         return self._call("/chapter/" + uuid, params)["data"]
 
     def covers_manga(self, uuid):
@@ -338,7 +342,7 @@ class MangadexAPI():
             "/user/follows/manga/feed", params, True)
 
     def authenticate(self):
-        self.headers_auth["Authorization"] = self.cache(
+        self.headers_auth["Authorization"] = self.extractor.cache(
             self._authenticate_impl, self.username, self.password,
             _exp=900, _mem=False)
 
@@ -365,14 +369,24 @@ class MangadexAPI():
         self.extractor.log.debug("Using client-id '%s…'", self.client_id[:24])
         url = ("https://auth.mangadex.org/realms/mangadex"
                "/protocol/openid-connect/token")
-        data = self.extractor.request_json(
+
+        response = self.extractor.request(
             url, method="POST", data=data, fatal=None)
 
+        data = None
         try:
+            data = response.json()
             access_token = data["access_token"]
         except Exception:
-            raise self.extractor.exc.AuthenticationError(
-                data.get("error_description"))
+            if response.history and "/edge/challenge" in response.url:
+                raise self.extractor.exc.ChallengeError(
+                    "POWBlock challenge", response.history[0])
+            if data and (err := (data.get("error_description") or
+                                 data.get("error"))):
+                raise self.extractor.exc.AuthenticationError(err)
+            self.extractor.log.debug("Server response:\n%s", response.text)
+            raise self.extractor.exc.AbortExtraction(
+                "Unexpected server response")
 
         if refresh_token != data.get("refresh_token"):
             self.extractor.cache_update(
@@ -415,6 +429,9 @@ class MangadexAPI():
             response = self.extractor.request(
                 url, params=params, headers=headers, fatal=None)
 
+            if response.history and "/edge/challenge" in response.url:
+                raise self.extractor.exc.ChallengeError(
+                    "POWBlock challenge", response.history[0])
             if response.status_code < 400:
                 return response.json()
             if response.status_code == 429:
@@ -432,10 +449,10 @@ class MangadexAPI():
             params = {}
 
         lang = self.extractor.config("lang")
-        if isinstance(lang, str) and "," in lang:
+        if lang.__class__ is str and "," in lang:
             lang = lang.split(",")
         params["translatedLanguage[]"] = lang
-        params["includes[]"] = ("scanlation_group",)
+        params["includes[]"] = ("scanlation_group", "user")
 
         return self._pagination(endpoint, params, auth)
 
@@ -450,7 +467,7 @@ class MangadexAPI():
             params = {}
 
         lang = self.extractor.config("lang")
-        if isinstance(lang, str) and "," in lang:
+        if lang.__class__ is str and "," in lang:
             lang = lang.split(",")
         params["locales[]"] = lang
         params["contentRating"] = None
@@ -466,7 +483,7 @@ class MangadexAPI():
             ratings = config("ratings")
             if ratings is None:
                 ratings = ("safe", "suggestive", "erotica", "pornographic")
-            elif isinstance(ratings, str):
+            elif ratings.__class__ is str:
                 ratings = ratings.split(",")
             params["contentRating[]"] = ratings
         params["offset"] = 0

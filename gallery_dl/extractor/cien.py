@@ -81,89 +81,137 @@ class CienArticleExtractor(CienExtractor):
         files = []
 
         filetypes = self.config("files")
-        if filetypes is None:
-            self._extract_files_image(page, files)
-            self._extract_files_video(page, files)
-            self._extract_files_download(page, files)
-            self._extract_files_gallery(page, files)
+        if self.config("order-files") == "article":
+            if filetypes is None:
+                dl_image = dl_video = dl_download = dl_gallery = True
+            else:
+                if filetypes.__class__ is str:
+                    filetypes = filetypes.split(",")
+                if "cover" in filetypes and (cover := extract_cover(page)):
+                    files.append(cover)
+                dl_image = ("image" in filetypes)
+                dl_video = ("video" in filetypes)
+                dl_gallery = ("gallery" in filetypes)
+                dl_download = ("download" in filetypes)
+
+            for image, video, download, gallery in text.re(
+                r'(?s)(?:'
+                r'class="file-player-image(.+?)</figure>|'
+                r'<vue-file-player(.+?)</vue-file-player>|'
+                r'class="downloadBlock(.+?)</div>|'
+                r'<vue-image-gallery(.+?)</vue-image-gallery>)'
+            ).findall(page):
+                if image and dl_image:
+                    files.append(extract_image(image))
+                elif video and dl_video:
+                    files.append(extract_video(video))
+                elif download and dl_download:
+                    files.append(extract_download(download))
+                elif gallery and dl_gallery:
+                    files.extend(extract_gallery(gallery, self))
         else:
-            generators = {
-                "cover"   : self._extract_files_cover,
-                "image"   : self._extract_files_image,
-                "video"   : self._extract_files_video,
-                "download": self._extract_files_download,
-                "gallery" : self._extract_files_gallery,
-                "gallerie": self._extract_files_gallery,
-            }
-            if isinstance(filetypes, str):
-                filetypes = filetypes.split(",")
-            for ft in filetypes:
-                generators[ft.rstrip("s")](page, files)
+            if filetypes is None:
+                self._extract_files_image(page, files)
+                self._extract_files_video(page, files)
+                self._extract_files_download(page, files)
+                self._extract_files_gallery(page, files)
+            else:
+                generators = {
+                    "cover"   : self._extract_files_cover,
+                    "image"   : self._extract_files_image,
+                    "video"   : self._extract_files_video,
+                    "download": self._extract_files_download,
+                    "gallery" : self._extract_files_gallery,
+                    "gallerie": self._extract_files_gallery,
+                }
+                if filetypes.__class__ is str:
+                    filetypes = filetypes.split(",")
+                for ft in filetypes:
+                    generators[ft.rstrip("s")](page, files)
 
         return files
 
     def _extract_files_cover(self, page, files):
-        files.append({
-            "url" : text.extr(
-                page, 'property="og:image"\n          content="', '"'),
-            "type": "cover",
-        })
+        if cover := extract_cover(page):
+            files.append(cover)
 
     def _extract_files_image(self, page, files):
         for image in text.extract_iter(
                 page, 'class="file-player-image"', "</figure>"):
-            size = text.extr(image, ' data-size="', '"')
-            w, _, h = size.partition("x")
-
-            files.append({
-                "url"   : text.extr(image, ' data-raw="', '"'),
-                "width" : text.parse_int(w),
-                "height": text.parse_int(h),
-                "type"  : "image",
-            })
+            files.append(extract_image(image))
 
     def _extract_files_video(self, page, files):
         for video in text.extract_iter(
                 page, "<vue-file-player", "</vue-file-player>"):
-            path = text.extr(video, ' base-path="', '"')
-            name = text.extr(video, ' file-name="', '"')
-            auth = text.extr(video, ' auth-key="', '"')
-
-            file = text.nameext_from_url(name)
-            file["url"] = f"{path}video-web.mp4?{auth}"
-            file["type"] = "video"
-            files.append(file)
+            files.append(extract_video(video))
 
     def _extract_files_download(self, page, files):
         for download in text.extract_iter(
                 page, 'class="downloadBlock', "</div>"):
-            name = text.extr(download, "<p>", "<")
-
-            file = text.nameext_from_url(name.rpartition(" ")[0])
-            file["url"] = text.extr(download, ' href="', '"')
-            file["type"] = "download"
-            files.append(file)
+            files.append(extract_download(download))
 
     def _extract_files_gallery(self, page, files):
         for gallery in text.extract_iter(
                 page, "<vue-image-gallery", "</vue-image-gallery>"):
+            files.extend(gallery, self)
 
-            url = self.root + "/api/creator/gallery/images"
-            params = {
-                "hash"      : text.extr(gallery, ' hash="', '"'),
-                "gallery_id": text.extr(gallery, ' gallery-id="', '"'),
-                "time"      : text.extr(gallery, ' time="', '"'),
-            }
-            data = self.request_json(url, params=params)
-            url = self.root + "/api/creator/gallery/imagePath"
 
-            for params["page"], params["file_id"] in enumerate(
-                    data["imgList"]):
-                path = self.request_json(url, params=params)["path"]
+def extract_cover(html):
+    if url := text.extr(html, 'property="og:image"\n          content="', '"'):
+        return {
+            "url" : url,
+            "type": "cover",
+        }
 
-                file = params.copy()
-                file["url"] = path
-                files.append(file)
+
+def extract_image(html):
+    size = text.extr(html, ' data-size="', '"')
+    w, _, h = size.partition("x")
+    return {
+        "url"   : text.extr(html, ' data-raw="', '"'),
+        "width" : text.parse_int(w),
+        "height": text.parse_int(h),
+        "type"  : "image",
+    }
+
+
+def extract_video(html):
+    path = text.extr(html, ' base-path="', '"')
+    name = text.extr(html, ' file-name="', '"')
+    auth = text.extr(html, ' auth-key="', '"')
+
+    return text.nameext_from_name(name, {
+        "url" : f"{path}video-web.mp4?{auth}",
+        "type": "video",
+    })
+
+
+def extract_download(html):
+    name = text.extr(html, "<p>", "<")
+
+    return text.nameext_from_url(name.rpartition(" ")[0], {
+        "url" : text.extr(html, ' href="', '"'),
+        "type": "download",
+    })
+
+
+def extract_gallery(html, extr):
+    url = extr.root + "/api/creator/gallery/images"
+    params = {
+        "hash"      : text.extr(html, ' hash="', '"'),
+        "gallery_id": text.extr(html, ' gallery-id="', '"'),
+        "time"      : text.extr(html, ' time="', '"'),
+    }
+    data = extr.request_json(url, params=params)
+
+    files = []
+    url = extr.root + "/api/creator/gallery/imagePath"
+    for params["page"], params["file_id"] in enumerate(data["imgList"]):
+        files.append({
+            **params,
+            "url": extr.request_json(url, params=params)["path"],
+        })
+    return files
 
 
 class CienCreatorExtractor(CienExtractor):

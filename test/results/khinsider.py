@@ -11,7 +11,7 @@ __tests__ = (
 {
     "#url"     : "https://downloads.khinsider.com/game-soundtracks/album/horizon-riders-wii",
     "#class"   : khinsider.KhinsiderSoundtrackExtractor,
-    "#pattern" : r"https?://(dl\.|kappa\.)?vgm(site|downloads)\.com/soundtracks/horizon-riders-wii/[^/]+/Horizon%20Riders%20Wii%20-%20Full%20Soundtrack\.mp3",
+    "#pattern" : r"https?://(dl\.|kappa\.)?vgm(treasurechest|site|downloads)\.com/soundtracks/horizon-riders-wii/[^/]+/Horizon%20Riders%20Wii%20-%20Full%20Soundtrack\.mp3",
     "#count"   : 1,
 
     "album"    : {
@@ -64,16 +64,16 @@ __tests__ = (
     "#options": {"covers": True},
     "#range"  : "1-10",
     "#results": (
-        "https://vgmsite.com/soundtracks/super-mario-64-soundtrack/00%20Front.jpg",
-        "https://vgmsite.com/soundtracks/super-mario-64-soundtrack/01%20Back.jpg",
-        "https://vgmsite.com/soundtracks/super-mario-64-soundtrack/02%20Booklet%20Front%20and%20Back.jpg",
-        "https://vgmsite.com/soundtracks/super-mario-64-soundtrack/03%20Booklet%20p%2001-02.jpg",
-        "https://vgmsite.com/soundtracks/super-mario-64-soundtrack/04%20Booklet%20p%2003-04.jpg",
-        "https://vgmsite.com/soundtracks/super-mario-64-soundtrack/05%20Booklet%20p%2005-06.jpg",
-        "https://vgmsite.com/soundtracks/super-mario-64-soundtrack/06%20Disc.jpg",
-        "https://vgmsite.com/soundtracks/super-mario-64-soundtrack/07%20Front%20digital.png",
-        "https://vgmsite.com/soundtracks/super-mario-64-soundtrack/08%20Obi.jpg",
-        "https://vgmsite.com/soundtracks/super-mario-64-soundtrack/09%20Tray.jpg",
+        "https://lambda.vgmtreasurechest.com/soundtracks/super-mario-64-soundtrack/00%20Front.jpg",
+        "https://lambda.vgmtreasurechest.com/soundtracks/super-mario-64-soundtrack/01%20Back.jpg",
+        "https://lambda.vgmtreasurechest.com/soundtracks/super-mario-64-soundtrack/02%20Booklet%20Front%20and%20Back.jpg",
+        "https://lambda.vgmtreasurechest.com/soundtracks/super-mario-64-soundtrack/03%20Booklet%20p%2001-02.jpg",
+        "https://lambda.vgmtreasurechest.com/soundtracks/super-mario-64-soundtrack/04%20Booklet%20p%2003-04.jpg",
+        "https://lambda.vgmtreasurechest.com/soundtracks/super-mario-64-soundtrack/05%20Booklet%20p%2005-06.jpg",
+        "https://lambda.vgmtreasurechest.com/soundtracks/super-mario-64-soundtrack/06%20Disc.jpg",
+        "https://lambda.vgmtreasurechest.com/soundtracks/super-mario-64-soundtrack/07%20Front%20digital.png",
+        "https://lambda.vgmtreasurechest.com/soundtracks/super-mario-64-soundtrack/08%20Obi.jpg",
+        "https://lambda.vgmtreasurechest.com/soundtracks/super-mario-64-soundtrack/09%20Tray.jpg",
     ),
 
     "extension": {"jpg", "png"},
